@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>風箏紀律</title>
+<meta name="claude:search" content="風箏紀律是一個股市風度儀表板與買賣紀律工具的網頁版。可以看各國指數的風度儀表、篩選個股、做買進前體檢、記錄庫存與交易，並查看每日風度紀錄。深色儀表卡片配淺色頁面，行情每天收盤後更新。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand">風箏紀律</div>
+    <nav id="nav"></nav>
+    <div class="status" id="status"></div>
+  </div>
+</header>
+<div class="demo" id="banner">資料載入中…</div>
+<main id="app"></main>
+<footer>本頁是紀律檢查工具，不構成投資建議。庫存與交易紀錄只存在這台裝置的瀏覽器裡。</footer>
+
+<script src="js/data.js"></script>
+<script src="js/indicators.js"></script>
+<script src="js/rules.js"></script>
+<script src="js/state.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/views.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

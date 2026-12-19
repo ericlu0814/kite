@@ -54,13 +54,16 @@ def yahoo(symbol):
     url = "https://query1.finance.yahoo.com/v8/finance/chart/%s?range=3y&interval=1d" % urllib.parse.quote(symbol)
     r = get(url)["chart"]["result"][0]
     off = r["meta"].get("gmtoffset", 0)
-    dates, close = [], []
-    for t, c in zip(r["timestamp"], r["indicators"]["quote"][0]["close"]):
+    q = r["indicators"]["quote"][0]
+    dates, close, high, low = [], [], [], []
+    for t, c, h, l in zip(r["timestamp"], q["close"], q["high"], q["low"]):
         if c is None:
             continue
         dates.append(datetime.datetime.utcfromtimestamp(t + off).strftime("%Y-%m-%d"))
         close.append(round(c, 2))
-    return {"dates": dates, "close": close}
+        high.append(round(h if h is not None else c, 2))
+        low.append(round(l if l is not None else c, 2))
+    return {"dates": dates, "close": close, "high": high, "low": low}
 
 
 def num(s):
@@ -101,6 +104,8 @@ def fetch_stock(item, start, rev_start):
             "code": code, "name": name, "mkt": mkt,
             "dates": [x["date"] for x in px],
             "c": [x["close"] for x in px],
+            "h": [x["max"] or x["close"] for x in px],                # 最高、最低：算 MACD 用
+            "l": [x["min"] or x["close"] for x in px],
             "a": [round(x["Trading_money"] / 1e8, 2) for x in px],   # 成交金額（億）
             "v": [round(x["Trading_Volume"] / 1000) for x in px],    # 成交量（張）
         }
@@ -135,7 +140,8 @@ def main():
     markets = {}
     for mid, did in FINMIND_INDEX.items():
         rows = finmind("TaiwanStockPrice", did, start)      # 這兩個抓不到就整個失敗，不寫檔
-        markets[mid] = {"dates": [x["date"] for x in rows], "close": [x["close"] for x in rows]}
+        markets[mid] = {"dates": [x["date"] for x in rows], "close": [x["close"] for x in rows],
+                        "high": [x["max"] or x["close"] for x in rows], "low": [x["min"] or x["close"] for x in rows]}
     for mid, sym in YAHOO.items():
         try:
             markets[mid] = yahoo(sym)
@@ -150,17 +156,33 @@ def main():
 
     # ---- 個股 ----
     items = top_stocks()
+    spath = os.path.join(DATA, "stocks.json")
+    prev = {}
+    if os.path.exists(spath):                # 這次抓不到的個股沿用上一次的資料，名單不會因為請求上限而變短
+        od = json.load(open(spath, encoding="utf-8"))
+        for s in od["stocks"]:
+            if "dates" not in s:
+                s["dates"] = od["cal"][-s.pop("n"):]
+            prev[s["code"]] = s
     with ThreadPoolExecutor(max_workers=4) as ex:
-        stocks = [s for s in ex.map(lambda it: fetch_stock(it, start, rev_start), items) if s]
+        got = list(ex.map(lambda it: fetch_stock(it, start, rev_start), items))
+    stocks, fresh = [], 0
+    for it, s in zip(items, got):
+        if s:
+            fresh += 1
+            stocks.append(s)
+        elif it[0] in prev:
+            stocks.append(prev[it[0]])
+    print("個股：這次抓到 %d／%d 檔，其餘沿用舊資料" % (fresh, len(items)))
     if len(stocks) < len(items) * 0.6:
-        sys.exit("個股只抓到 %d／%d 檔，可能碰到請求上限，這次不更新個股檔" % (len(stocks), len(items)))
+        sys.exit("個股只有 %d／%d 檔有資料，可能碰到請求上限，這次不更新個股檔" % (len(stocks), len(items)))
     for s in stocks:                       # 日期和大盤行事曆尾端相同就省略，檔案比較小
         n = len(s["dates"])
         if s["dates"] == cal[-n:]:
             s["n"] = n
             del s["dates"]
     json.dump({"updated": now, "date": cal[-1], "cal": cal, "stocks": stocks},
-              open(os.path.join(DATA, "stocks.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+              open(spath, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print("個股：%d 檔" % len(stocks))
 
 

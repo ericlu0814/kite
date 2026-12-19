@@ -23,8 +23,8 @@ function series(id){
   if(cache[id])return cache[id];
   let s=null;
   if(id==='custom'){if(state.custom)s={id,name:state.custom.name||'自訂資料',dates:state.custom.rows.map(r=>r[0]),close:state.custom.rows.map(r=>r[1]),amt:state.custom.rows.every(r=>r[2]!=null)?state.custom.rows.map(r=>r[2]):null}}
-  else if(DB.markets[id]){const m=MARKETS.find(m=>m.id===id);s={id,name:m?m.name:id,dates:DB.markets[id].dates,close:DB.markets[id].close}}
-  else if(DB.stocks[id]){const x=DB.stocks[id];s={id,name:x.name,mkt:x.mkt,dates:x.dates||DB.cal.slice(-x.n),close:x.c,amt:x.a,vol:x.v,rev:x.rev}}
+  else if(DB.markets[id]){const m=MARKETS.find(m=>m.id===id);s={id,name:m?m.name:id,dates:DB.markets[id].dates,close:DB.markets[id].close,high:DB.markets[id].high,low:DB.markets[id].low}}
+  else if(DB.stocks[id]){const x=DB.stocks[id];s={id,name:x.name,mkt:x.mkt,dates:x.dates||DB.cal.slice(-x.n),close:x.c,high:x.h,low:x.l,amt:x.a,vol:x.v,rev:x.rev}}
   if(s)cache[id]=s;
   return s;
 }

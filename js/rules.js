@@ -9,11 +9,11 @@ const RULES={
   nearMA:.03,       // 自訂：收盤離 5 日線多近算「靠近」
 };
 
-/* 風度（講義）：站上 20MA 且日 MACD 柱比前一天長＝強風，站上但縮短＝亂流；
+/* 風度（講義）：站上 20MA 且日 MACD 柱（用 DI 算）比前一天長＝強風，站上但縮短＝亂流；
    20MA 之下但柱變長＝陣風，之下且縮短＝無風 */
 function windAll(s){
   if(s._w)return s._w;
-  const c=s.close,m20=sma(c,20),o=osc(c),rows=[];
+  const c=s.close,m20=sma(c,20),o=oscD(s),rows=[];
   for(let i=0;i<c.length;i++){
     if(m20[i]==null||i<1){rows.push(null);continue}
     const a20=c[i]>=m20[i],up=o[i]>o[i-1];
@@ -27,9 +27,12 @@ function windAll(s){
 function windNow(s){
   const w=windAll(s),i=s.close.length-1,r=w[i];let streak=1;
   for(let j=i-1;j>=0&&w[j]&&w[j].level===r.level;j--)streak++;
-  const frac=Math.min(.9,Math.max(.1,.5+r.dev/.1));
-  const wk=weekly(s),ow=osc(wk),k=wk.length-1;
-  return {...r,streak,angle:(r.level+frac)*45,close:s.close[i],chg:s.close[i]/s.close[i-1]-1,weekUp:ow[k]>ow[k-1]};
+  /* 指針角度（0＝最左、180＝最右），依截圖反推：無風 0–60、陣風 60–90、亂流 90–120、強風 120–180；
+     區間內的位置看收盤離 20MA 多遠，每 1% 走 6 度，離 20MA 10% 就到底 */
+  const base=[60,90,90,120][r.level],lo=[0,60,90,120][r.level],hi=[60,90,120,180][r.level];
+  const angle=Math.min(hi,Math.max(lo,base+r.dev*600));
+  const wk=weekly(s),ow=oscW(s),k=wk.length-1;
+  return {...r,streak,angle,close:s.close[i],chg:s.close[i]/s.close[i-1]-1,weekUp:ow[k]>ow[k-1]};
 }
 
 /* 四種選股策略的條件（講義）。ok 為 null 代表沒有資料可判斷，不算未過 */
@@ -38,7 +41,7 @@ function monthly(s){const m=[];let key='';s.dates.forEach((d,i)=>{const k=d.slic
 function strat(s,id){
   const c=s.close,i=c.length-1,w=weekly(s),k=w.length-1;
   if(i<60||k<35)return {error:'資料不足，至少需要約 36 週（180 個交易日）'};
-  const o=osc(c),ow=osc(w),m5=sma(c,5),m20=sma(c,20),m60=sma(c,60);
+  const o=oscD(s),ow=oscW(s),m5=sma(c,5),m20=sma(c,20),m60=sma(c,60);
   const amt=s.amt?s.amt[i]:null,amt15=s.amt?s.amt.slice(-15).reduce((a,b)=>a+b,0)/15:null;
   const lots=s.vol?s.vol[i]:amt==null?null:amt*1e8/c[i]/1000;
   const A=(t,ok,why,next)=>({t,ok,why,next});
@@ -100,7 +103,7 @@ function checkStock(s,type){
 
 /* 賣法（講義）：帳面未滿 10% 擇一；滿 10% 之後改用停利規則 */
 function planInfo(s){
-  const c=s.close,i=c.length-1,w=weekly(s),k=w.length-1,ow=osc(w);
+  const c=s.close,i=c.length-1,w=weekly(s),k=w.length-1,ow=oscW(s);
   return {price:c[i],m5w:k>=4?sma(w,5)[k]:null,m5d:sma(c,5)[i],shrink:ow[k]<ow[k-1],belowPrev:w[k]<w[k-1]};
 }
 const daysHeld=h=>Math.floor((Date.now()-new Date(h.date+'T00:00:00+08:00'))/864e5);
